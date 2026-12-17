@@ -456,11 +456,18 @@ function BASLAT(ILK) {
   ciz(); sekme('ozet');
 }
 (function () {
-  var OZET = 'd684de3cd7fa2bf7fa59275b952e6041a99dc43f9a42ada5b769817ce8cc987d', kutu = document.getElementById('acilis'), m = location.hash.match(/AKfy[\w-]{40,}/), y = location.hash.match(/[?&]y=([\w-]{20,})/);
+  var OZET = 'd684de3cd7fa2bf7fa59275b952e6041a99dc43f9a42ada5b769817ce8cc987d', TUZ = '9e7b84a8c1cc66e9f6b043032f490149', SIFRELI = '4ef4b9f08ab5967b54d2dc8b8996db58d5609433ac3a57c594f3b9f1cc34bee73e2720742b8d7fb15200ce889225987fa0c4f86f3142f65d1d755b6abf85f4e255f157b334fcfbdb7032', kod = location.hash.match(/^#([a-z2-9]{10})(?![\w-])/i), kutu = document.getElementById('acilis'), m = location.hash.match(/AKfy[\w-]{40,}/), y = location.hash.match(/[?&]y=([\w-]{20,})/);
   var sakla = { al: function () { try { return localStorage.getItem('tur-udr') || ''; } catch (h) { return ''; } }, yaz: function (v) { try { localStorage.setItem('tur-udr', v); } catch (h) {} } };
   function yaz(t, dugme) {
     kutu.className = 'mesaj' + (dugme === undefined ? '' : ' hata'); kutu.textContent = t;
     if (dugme) { var b = document.createElement('button'); b.className = 'btn'; b.style.marginLeft = '10px'; b.textContent = 'Yeniden dene'; b.onclick = yukle; kutu.appendChild(b); }
+  }
+  function bayt(h) { return new Uint8Array(h.match(/../g).map(function (x) { return parseInt(x, 16); })); }
+  function coz(k) { // kısa koddan veri adresinin kimliği
+    var s = bayt(SIFRELI);
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(k.toLowerCase()), 'PBKDF2', false, ['deriveBits'])
+      .then(function (a) { return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bayt(TUZ), iterations: 300000 }, a, s.length * 8); })
+      .then(function (b) { b = new Uint8Array(b); return String.fromCharCode.apply(null, s.map(function (x, i) { return x ^ b[i]; })); });
   }
   function yukle() {
     yaz('Kayıtlar yükleniyor…');
@@ -470,8 +477,11 @@ function BASLAT(ILK) {
       BASLAT({ yonetici: a, veri: v });
     }).catch(function (h) { yaz('Kayıtlar alınamadı. İnternet bağlantınızı denetleyip yeniden deneyin. (' + (h.name === 'AbortError' ? 'zaman aşımı' : h.message) + ')', true); });
   }
-  KIMLIK = m ? m[0] : sakla.al();
-  crypto.subtle.digest('SHA-256', new TextEncoder().encode(KIMLIK)).then(function (b) {
+  yaz('Kayıtlar yükleniyor…');
+  (m ? Promise.resolve(m[0]) : kod ? coz(kod[1]) : Promise.resolve(sakla.al())).then(function (id) {
+    KIMLIK = id;
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+  }).then(function (b) {
     var o = Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
     if (o !== OZET) return yaz('Bağlantı eksik ya da bozuk. Size gönderilen bağlantının tamamını açın ya da karekodu okutun.', false);
     sakla.yaz(KIMLIK); // aynı cihazda kısa adres de açılır; yönetici anahtarı saklanmaz
