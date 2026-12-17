@@ -58,6 +58,10 @@ input, select { width:100%; font-size:16px; padding:9px; border:1px solid #b5b5b
 .etiket { display:inline-block; border-radius:5px; padding:1px 7px; font-size:12px; font-weight:700; border:1px solid currentColor; white-space:nowrap; }
 .e-BIZ { color:var(--bek); } .e-MUS { color:var(--mus); } .e-RED { color:var(--ana); } .e-ONAY { color:var(--kap); } .e-UDR { color:var(--gri); } .e-GEC { color:#fff; background:var(--ana); border-color:var(--ana); }
 .kayit { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--cizgi); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+[data-red] { cursor:pointer; text-decoration:underline; text-underline-offset:2px; } span[data-red] { padding:4px 9px; }
+.redBtn { color:var(--ana); font-weight:700; }
+#redPen { width:min(480px,92vw); height:fit-content; max-height:80vh; border-radius:12px; }
+.redKutu + .redKutu { border-top:1px solid var(--cizgi); margin-top:12px; padding-top:12px; } .redKutu b { color:var(--ana); } .redKutu p { margin:4px 0 0; overflow-wrap:anywhere; }
 .kayit:hover { border-color:#888; }
 .kayit .ust { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .kayit .ust strong { margin-right:auto; }
@@ -104,7 +108,7 @@ dd button { background:none; border:0; padding:0; color:var(--mus); font-weight:
     <div class="suzgec">
       <input id="ara" type="search" placeholder="Numara, konu, firma ya da bina ara" aria-label="Ara">
       <select id="f-olcut" aria-label="Durum"></select>
-      <select id="f-tur" aria-label="TUR ya da UDR"><option value="">TUR ve UDR</option><option>UDR</option><option>TUR</option></select>
+      <select id="f-tur" aria-label="TUR ya da UDR"></select>
       <select id="f-disiplin" aria-label="Disiplin"></select>
       <select id="f-firma" aria-label="Firma"></select>
       <select id="f-alt" aria-label="Alt firma" hidden></select>
@@ -116,6 +120,7 @@ dd button { background:none; border:0; padding:0; color:var(--mus); font-weight:
   </section>
 </main>
 <dialog id="pencere" aria-labelledby="dNo"></dialog>
+<dialog id="redPen" aria-labelledby="rNo"></dialog>
 <script>
 // Google'ın google.script.run köprüsünün yerine: çerez göndermeden (hesap bilgisi olmadan) veri ister
 var KIMLIK = '';
@@ -296,7 +301,7 @@ function BASLAT(ILK) {
     var o = F.olcut && H.olcut(F.olcut, B), q = H.tr(F.ara).split(/\s+/).filter(Boolean);
     return V.kayitlar.filter(function (k) {
       if (o && !o(k)) return false;
-      if (F.tur && k.tur !== F.tur) return false;
+      if (haric !== 'tur' && F.tur && k.tur !== F.tur) return false;
       if (haric !== 'disiplin' && F.disiplin && k.disiplin !== F.disiplin) return false;
       if (haric !== 'firma' && F.firma && H.firma(k) !== F.firma) return false;
       if (haric !== 'firma' && haric !== 'alt' && F.alt && H.alt(k) !== F.alt) return false;
@@ -308,12 +313,21 @@ function BASLAT(ILK) {
       return true;
     });
   }
+  function redEt(k, yazi) { return '<span class="etiket e-RED" data-red="' + kacis(k.no) + '" title="Red tarihi ve sebebi">' + yazi + '</span>'; }
+  function redAc(no) {
+    var k = bul(no), d = $('redPen');
+    if (!k) return;
+    d.innerHTML = '<div class="dBas"><h2 id="rNo">' + kacis(no) + '</h2><button data-kapat>Kapat</button></div><div class="dGov">' + (k.sebepler || []).map(function (s) {
+      return '<div class="redKutu"><b>' + (s[0] ? tarih(s[0]) + ' tarihinde red' : 'Red (tarihi yazılmamış)') + '</b><p>' + (kacis(s[1]) || '<span class="sessiz">Sebep yazılmamış.</span>') + '</p></div>';
+    }).join('') + '</div>';
+    d.showModal();
+  }
   function etiketler(k) {
     var e = '';
     var g = H.kalan(k, B);
     if (g !== null) e += g < 0 ? '<span class="etiket e-GEC">Süresi ' + -g + ' gün geçti</span>' : '<span class="etiket ' + (g <= 7 ? 'e-BIZ' : 'e-UDR') + '">' + (g ? g + ' gün kaldı' : 'Süresi bugün doluyor') + '</span>';
     var n = (k.surec || []).length, rd = k.redler.length;
-    if (k.nerede) e += k.nerede === 'MÜŞAVİRDE' ? '<span class="etiket e-MUS">Müşavirde' + (rd ? ' · ' + n + '. talep' : '') + '</span>' : rd ? '<span class="etiket e-RED">' + (rd > 1 ? rd + ' kez red yedi' : 'Red yedi') + ', bizde</span>' : '<span class="etiket e-BIZ">Bizde</span>';
+    if (k.nerede) e += k.nerede === 'MÜŞAVİRDE' ? '<span class="etiket e-MUS">Müşavirde' + (rd ? ' · ' + n + '. talep' : '') + '</span>' + (rd ? redEt(k, rd > 1 ? rd + ' kez red yedi' : 'Red yedi') : '') : rd ? redEt(k, (rd > 1 ? rd + ' kez red yedi' : 'Red yedi') + ', bizde') : '<span class="etiket e-BIZ">Bizde</span>';
     if (k.durum === 'ONAY') e += '<span class="etiket e-ONAY">Onaylandı</span>';
     if (k.durum === 'UDR') e += '<span class="etiket e-UDR">UDR\'ye döndü</span>';
     return e;
@@ -322,7 +336,10 @@ function BASLAT(ILK) {
     turCiz();
     $('f-tur').hidden = acikSekme === 'TUR' || acikSekme === 'UDR';
     $('f-olcut').innerHTML = Object.keys(OLCUT).map(function (a) { return '<option value="' + a + '">' + OLCUT[a] + '</option>'; }).join('');
-    $('f-olcut').value = F.olcut; $('f-tur').value = F.tur; $('sira').value = F.sira;
+    $('f-olcut').value = F.olcut;
+    var tg = H.grupla(uyan('tur'), function (k) { return k.tur; }), ts = function (n) { return n ? ' (' + n + ')' : ''; }, tn = function (a) { return (tg[a] || []).length; };
+    $('f-tur').innerHTML = '<option value="">TUR ve UDR' + ts(tn('TUR') + tn('UDR')) + '</option>' + ['TUR', 'UDR'].map(function (a) { return '<option value="' + a + '">' + a + ts(tn(a)) + '</option>'; }).join('');
+    $('f-tur').value = F.tur; $('sira').value = F.sira;
     if ($('ara').value !== F.ara) $('ara').value = F.ara;
     secenek('disiplin', 'Tüm disiplinler', H.grupla(uyan('disiplin'), function (k) { return k.disiplin; }));
     secenek('firma', 'Tüm firmalar', H.grupla(uyan('firma'), H.firma));
@@ -364,7 +381,7 @@ function BASLAT(ILK) {
     return '<div class="tabloKap" style="margin-bottom:10px"><table class="surec"><thead><tr><th scope="col">Tur</th><th scope="col">Kapatma talebi</th><th scope="col">Red</th><th scope="col">Sonuç</th></tr></thead><tbody>' + l.map(function (c, i) {
       var son = i === l.length - 1;
       return '<tr><td>' + (i + 1) + '.</td><td>' + (tarih(c[0]) || yok) + '</td><td>' + tarih(c[1]) + '</td><td>' +
-        (c[1] ? '<b style="color:var(--ana)">Red</b>' + (son && H.acik(k) ? ', yeniden gönderilecek' : '') : son && k.durum === 'ONAY' ? '<b style="color:var(--kap)">Onay</b>' : son && H.acik(k) ? '<b style="color:var(--mus)">Yanıt bekleniyor</b>' : yok) + '</td></tr>';
+        (c[1] ? '<button class="redBtn" data-red="' + kacis(k.no) + '">Red</button>' + (son && H.acik(k) ? ', yeniden gönderilecek' : '') : son && k.durum === 'ONAY' ? '<b style="color:var(--kap)">Onay</b>' : son && H.acik(k) ? '<b style="color:var(--mus)">Yanıt bekleniyor</b>' : yok) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
   function pdfGoster(id) {
@@ -408,12 +425,16 @@ function BASLAT(ILK) {
     if (s !== 'ozet') listeCiz();
   }
   document.addEventListener('click', function (e) {
+    var rt = e.target.closest('[data-red]');
+    if (rt) return redAc(rt.dataset.red);
+    if (e.target.id === 'redPen') return e.target.close(); // pencerenin dışına dokunuldu
     var t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.sekme) gec(t.dataset.sekme, {});
     else if (t.dataset.s) { var s = JSON.parse(t.dataset.s); gec(s.tur || 'liste', s); if (!t.closest('#turSayac')) window.scrollTo(0, 0); }
     else if (t.dataset.no) ac(t.dataset.no);
     else if (t.dataset.pdf) pdfGoster(t.dataset.pdf);
+    else if (t.hasAttribute('data-kapat')) t.closest('dialog').close();
     else if (t.id === 'kapat') $('pencere').close();
     else if (t.id === 'altAc') { acikAlt = !acikAlt; ozetCiz(); $('altAc').focus(); }
     else if (t.id === 'yazdir') window.print();
