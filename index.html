@@ -70,6 +70,7 @@ input, select { width:100%; font-size:16px; padding:9px; border:1px solid #b5b5b
 .kayit .ust strong { margin-right:auto; }
 .kayit .konu { margin:4px 0 3px; font-weight:600; }
 .sessiz { color:var(--gri); font-size:13px; }
+.talep { display:block; margin-top:3px; } .talep b { color:var(--koyu); }
 .bos { text-align:center; color:var(--gri); padding:30px 0; }
 dialog { border:0; border-radius:12px; padding:0; width:min(1000px,96vw); height:min(94vh,1200px); max-width:none; max-height:none; overflow:hidden; }
 dialog[open] { display:flex; flex-direction:column; }
@@ -117,7 +118,7 @@ dd button { background:none; border:0; padding:0; color:var(--mus); font-weight:
       <select id="f-firma" aria-label="Firma"></select>
       <select id="f-alt" aria-label="Alt firma" hidden></select>
       <select id="f-bina" aria-label="Bina"></select>
-      <select id="sira" aria-label="Sıralama"><option value="eski">En eski önce</option><option value="yeni">En yeni önce</option><option value="hedef">Kapatma tarihi yakın önce</option></select>
+      <select id="sira" aria-label="Sıralama"><option value="eski">En eski önce</option><option value="yeni">En yeni önce</option><option value="talep">Talebi en eski önce</option><option value="hedef">Kapatma tarihi yakın önce</option></select>
     </div>
     <div class="arac"><span id="adet" class="sessiz" role="status"></span><button class="btn" id="temizle">Süzgeçleri temizle</button></div>
     <div id="kartlar"></div>
@@ -159,6 +160,9 @@ var Hesap = (function () {
   function kalan(k, b) { return k.tur === 'TUR' && acik(k) && k.hedef ? gunNo(k.hedef) - b : null; }
   function gecikti(k, b) { var g = kalan(k, b); return g !== null && g < 0; }
   function yas(k, b) { return k.acilis ? b - gunNo(k.acilis) : null; }
+  // Açık kaydın son kapatma talebi ve üzerinden geçen gün; red yese de son gönderim tarihi esastır
+  function sonTalep(k) { return acik(k) ? (k.talepler || []).slice().sort().pop() || '' : ''; }
+  function talepGun(k, b) { var t = sonTalep(k); return t ? b - gunNo(t) : null; }
   function icinde(s, bas, son) { var g = gunNo(s); return g !== null && g >= bas && g <= son; }
   function biri(l, bas, son) { return (l || []).some(function (s) { return icinde(s, bas, son); }); }
   function red(k) { return (k.redler || []).length; }
@@ -223,7 +227,7 @@ var Hesap = (function () {
     return out;
   }
   function tr(s) { return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/[şçğüö]/g, function (c) { return { 'ş': 's', 'ç': 'c', 'ğ': 'g', 'ü': 'u', 'ö': 'o' }[c]; }).normalize('NFC'); }
-  return { gunNo: gunNo, bugunNo: bugunNo, acik: acik, firma: firma, alt: alt, binaKod: binaKod, gecikti: gecikti, kalan: kalan, yas: yas, olcut: olcut, say: say, grupla: grupla, haftalar: haftalar, fark: fark, tr: tr };
+  return { gunNo: gunNo, bugunNo: bugunNo, acik: acik, firma: firma, alt: alt, binaKod: binaKod, gecikti: gecikti, kalan: kalan, yas: yas, sonTalep: sonTalep, talepGun: talepGun, olcut: olcut, say: say, grupla: grupla, haftalar: haftalar, fark: fark, tr: tr };
 })();
 </script>
 
@@ -532,6 +536,11 @@ function BASLAT(ILK) {
     if (k.durum === 'UDR') e += '<span class="etiket e-UDR">UDR\'ye döndü</span>';
     return e;
   }
+  function talepYaz(k) {
+    var g = H.talepGun(k, B);
+    if (g === null) return '';
+    return '<span class="sessiz talep">Son talep: ' + tarih(H.sonTalep(k)) + (g < 0 ? '' : ' · <b>' + (g ? g + ' gün geçti' : 'bugün gönderildi') + '</b>') + '</span>';
+  }
   function listeCiz() {
     turCiz();
     $('f-tur').hidden = acikSekme === 'TUR' || acikSekme === 'UDR';
@@ -548,12 +557,12 @@ function BASLAT(ILK) {
     secenek('alt', 'Tümü: ' + kacis(F.firma), ag);
     secenek('bina', 'Tüm binalar', H.grupla(uyan('bina'), binalar), binaAd);
     var l = uyan(), y = function (k) { return k.acilis || '9999'; };
-    l.sort(F.sira === 'hedef' ? function (a, b) { return (a.hedef || '9999').localeCompare(b.hedef || '9999'); } : F.sira === 'yeni' ? function (a, b) { return y(b).localeCompare(y(a)); } : function (a, b) { return y(a).localeCompare(y(b)); });
+    l.sort(F.sira === 'talep' ? function (a, b) { return (H.sonTalep(a) || '9999').localeCompare(H.sonTalep(b) || '9999') || y(a).localeCompare(y(b)); } : F.sira === 'hedef' ? function (a, b) { return (a.hedef || '9999').localeCompare(b.hedef || '9999'); } : F.sira === 'yeni' ? function (a, b) { return y(b).localeCompare(y(a)); } : function (a, b) { return y(a).localeCompare(y(b)); });
     $('adet').textContent = l.length ? l.length + ' kayıt' : '';
     $('kartlar').innerHTML = l.slice(0, gosterilen).map(function (k) {
       var yas = H.acik(k) ? H.yas(k, B) + ' gündür açık' : k.kapanis ? tarih(k.kapanis) : '';
       return '<button class="kayit" data-no="' + kacis(k.no) + '"><span class="ust"><strong>' + kacis(k.no) + '</strong>' + etiketler(k) + '</span><span class="konu" style="display:block">' + kacis(k.konu) + '</span><span class="sessiz">' +
-        [k.bina.map(kacis).join(', '), kacis(k.disiplin), '<b>' + kacis(H.firma(k) + (H.alt(k) ? ' / ' + H.alt(k) : '')) + '</b>', yas].filter(Boolean).join(' · ') + '</span></button>';
+        [k.bina.map(kacis).join(', '), kacis(k.disiplin), '<b>' + kacis(H.firma(k) + (H.alt(k) ? ' / ' + H.alt(k) : '')) + '</b>', yas].filter(Boolean).join(' · ') + '</span>' + talepYaz(k) + '</button>';
     }).join('') + (l.length > gosterilen ? '<button class="btn" id="dahaCok">' + (l.length - gosterilen) + ' kayıt daha göster</button>' : '') || '<p class="bos">Bu süzgeçlere uyan kayıt yok.</p>';
   }
 
