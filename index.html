@@ -100,7 +100,7 @@ textarea { display:block; width:100%; font:inherit; font-size:16px; padding:9px;
   #an { flex:1 0 100%; } header button { flex:1; } #ozet > .arac .cumle { flex-basis:100%; } #ozet > .arac .btn { flex:1; }
 }
 @media print {
-  body.notVar > * { display:none !important; } body.notVar > #notBaski { display:block !important; } #notBaski .not { font-size:13pt; } #notBaski h3 { font-size:19pt; } #notBaski h4 { font-size:13pt; break-after:avoid; margin:14pt 0 3pt; } #notBaski .kutu h4 { margin-top:0; } #notBaski .nt { font-size:11pt; margin-bottom:14pt; } #notBaski .kutu { padding:14pt 18pt; margin-top:22pt; }
+  body.notVar > * { display:none !important; } body.notVar > #notBaski { display:block !important; } #notBaski .not { font-size:12pt; line-height:1.35; } #notBaski h3 { font-size:19pt; } #notBaski h4 { font-size:12pt; break-after:avoid; margin:10pt 0 2pt; } #notBaski .kutu h4 { margin-top:0; } #notBaski .nt { font-size:11pt; margin-bottom:14pt; } #notBaski .kutu { padding:12pt 16pt; margin-top:16pt; }
   @page { size:A4; margin:10mm; }
   body { background:#fff; font-size:11px; } * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   header { position:static; } header button, .sekme, .btn, .ipucu { display:none !important; }
@@ -237,36 +237,27 @@ var Hesap = (function () {
     }
     return out;
   }
-  // "Özetin Özeti": müşavir cevabı bekleyen UDR talepleri. **…** kalın yazılacak yerdir; sayısı 0 olan satır hiç yazılmaz.
+  // "Özetin Özeti": bütün TUR ve UDR'lerin genel durumu; firma ve kişi adı geçmez. **…** kalın yazılacak yerdir; sayısı 0 olan satır yazılmaz.
   function yaz(s) { return s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4); }
   function basHarf(s) { return s.toLocaleLowerCase('tr').replace(/(^|[\s\/-])(\S)/g, function (t, a, h) { return a + h.toLocaleUpperCase('tr'); }); }
-  function numaralar(l) { // aynı ön ek yinelenmez: ilk numara tam, sonrakiler yalnız dört hane
-    var on = '', c = l.slice(0, 8).map(function (n) { var m = /^(.*-)(\d+)$/.exec(n), y = m && m[1] === on ? m[2] : n; on = m ? m[1] : ''; return y; }).join(', ');
-    return c + (l.length > 8 ? ' ve ' + (l.length - 8) + ' kayıt daha' : '');
-  }
-  function ortakKonu(l) { // konuların ortak ilk kelimeleri; en az iki kelime değilse boş
-    var o = l.map(function (k) { return (k.konu || '').split(/\s+/); }).reduce(function (a, b) { for (var i = 0; i < a.length && a[i] === b[i]; i++); return a.slice(0, i); });
-    return l.length > 1 && o.length > 1 ? o.join(' ').toLocaleLowerCase('tr') : '';
-  }
   function notOzeti(l, b) {
-    var t = l.filter(function (k) { return k.tur === 'UDR' && olcut('musavirde', b)(k) && sonTalep(k); })
-      .map(function (k) { return { k: k, g: Math.max(0, talepGun(k, b)) }; }).sort(function (x, y) { return y.g - x.g || (x.k.no < y.k.no ? -1 : 1); });
-    var n = t.length, o = { baslik: 'Müşavir cevabı bekleyen UDR kapatma talepleri', tarih: yaz(new Date(b * GUN).toISOString()), adet: n, giris: '', sure: [], disiplin: '', uzunBaslik: '', uzun: [], kisa: '' };
-    if (!n) { o.giris = o.kisa = 'Müşavirden cevap bekleyen UDR kapatma talebi yok.'; return o; }
-    var ilk = t[0].g, eski = t.filter(function (x) { return x.g === ilk; }).length, gun = yaz(sonTalep(t[0].k)), ort = Math.round(t.reduce(function (s, x) { return s + x.g; }, 0) / n);
-    var say = function (f) { return t.filter(function (x) { return f(x.g); }).length; }, y20 = say(function (g) { return g >= 20; });
-    o.giris = 'Müşavire sunduğumuz **' + n + ' adet** UDR kapatma talebi cevap bekliyor. ' + (eski > 1 ? 'En eski talepler ' : 'En eski talep ') + gun + ' tarihli' + (ilk ? ' ve **' + ilk + ' gündür** cevapsız.' : '.') + (ort ? ' Ortalama bekleme süresi ' + ort + ' gün.' : '');
-    o.sure = [['30 günden fazla', say(function (g) { return g > 30; })], ['20-30 gün', say(function (g) { return g >= 20 && g <= 30; })], ['20 günden az', say(function (g) { return g < 20; })]]
-      .filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ': ' + x[1] + ' adet'; });
-    var d = grupla(t, function (x) { return x.k.disiplin || 'BELİRTİLMEMİŞ'; });
-    o.disiplin = Object.keys(d).sort(function (x, y) { return d[y].length - d[x].length || x.localeCompare(y, 'tr'); }).map(function (a) { return basHarf(a) + ' ' + d[a].length; }).join(', ');
-    // En uzun bekleyen iki süre
-    var sureler = t.map(function (x) { return x.g; }).filter(function (g, i, a) { return g && a.indexOf(g) === i; }).slice(0, 2), uz = t.filter(function (x) { return sureler.indexOf(x.g) >= 0; });
-    o.uzun = sureler.map(function (g) { return numaralar(uz.filter(function (x) { return x.g === g; }).map(function (x) { return x.k.no; })) + ': ' + g + ' gün'; });
-    var konu = uz.length ? ortakKonu(uz.map(function (x) { return x.k; })) : '';
-    o.uzunBaslik = 'En uzun bekleyenler' + (konu ? ' (' + konu + ')' : '');
-    o.kisa = n + ' adet UDR kapatma talebi müşavirden cevap bekliyor. ' + (eski > 1 ? 'En eskileri ' : 'En eskisi ') + gun + ' tarihli' + (ilk ? ' ve ' + ilk + ' gündür cevapsız' : '') + (y20 ? '; ' + y20 + ' talep 20 gün veya daha uzun süredir bekliyor.' : '.');
-    return o;
+    var s = function (a) { return say(l, a, b); }, gun = function (n) { return yaz(new Date(n * GUN).toISOString()); }, dolu = function (x) { return x[1]; };
+    var satir = function (x) { return x[0] + ': ' + x[1] + ' adet'; }, acikL = l.filter(acik), n = acikL.length, mus = s('musavirde'), biz = s('bizde'), gec = s('gecikti');
+    var tur = [['UDR', s('acikUDR')], ['TUR', s('acikTUR')]].filter(dolu).map(function (x) { return x[1] + ' ' + x[0]; }).join(', ');
+    var yer = [['müşavirde', mus], ['bizde', biz]].filter(dolu).map(function (x) { return x[1] + ' tanesi ' + x[0]; }).join(', ');
+    var bek = l.filter(olcut('musavirde', b)).map(function (k) { return talepGun(k, b); }).filter(function (g) { return g !== null; }).map(function (g) { return Math.max(0, g); });
+    var enEski = Math.max.apply(null, bek.concat(0)), ort = bek.length ? Math.round(bek.reduce(function (a, g) { return a + g; }, 0) / bek.length) : 0, y20 = bek.filter(function (g) { return g >= 20; }).length;
+    var udr = l.filter(function (k) { return k.tur === 'UDR'; }), kapali = udr.filter(function (k) { return k.durum === 'ONAY'; }).length, d = grupla(acikL, function (k) { return k.disiplin || 'BELİRTİLMEMİŞ'; });
+    var bolum = [
+      ['Açık kayıtların durumu', [['Müşavirde, ilk talebin cevabı bekleniyor', s('ilkTalep')], ['Müşavirde, red sonrası yeniden gönderildi', s('yeniden')], ['Bizde, henüz kapatma talebi gönderilmedi', s('talepsiz')], ['Bizde, red aldı, yeniden gönderilecek', s('redBizde')]].filter(dolu).map(satir)],
+      ['TUR süreleri', [["Kapatma tarihi geçen, UDR'ye dönebilecek TUR", gec], ['7 gün içinde süresi dolacak TUR', s('yakin')]].filter(dolu).map(satir)],
+      ['Müşavirdeki taleplerin bekleme süresi', enEski ? ['En uzun ' + enEski + ' gün, ortalama ' + ort + ' gün'].concat(y20 ? ['20 gün veya daha uzun süredir bekleyen: ' + y20 + ' adet'] : []) : []],
+      ['Açık kayıtların disiplinleri', n ? [Object.keys(d).sort(function (x, y) { return d[y].length - d[x].length || x.localeCompare(y, 'tr'); }).map(function (a) { return basHarf(a) + ' ' + d[a].length; }).join(', ')] : []],
+      ['Son 7 gün (' + gun(b - 6) + ' – ' + gun(b) + ')', [['Açılan', s('hAcilan')], ['Gönderilen kapatma talebi', s('hTalep')], ['Onaylanan', s('hKapanan')], ['Red alan', s('hRed')], ["UDR'ye dönen TUR", s('hDonen')]].filter(dolu).map(satir)]
+    ].filter(function (x) { return x[1].length; });
+    return { baslik: 'TUR-UDR genel özeti', tarih: gun(b), bolumler: bolum,
+      giris: (n ? '**' + n + ' açık kayıt** var: ' + tur + '. Bunların ' + yer + '.' : 'Açık TUR ya da UDR yok.') + (kapali ? ' Bugüne kadar açılan ' + udr.length + " UDR'den **" + kapali + ' tanesi** onaylanıp kapandı.' : ''),
+      kisa: n ? n + ' açık kaydın ' + yer + '.' + (gec ? " Kapatma tarihi geçen " + gec + " TUR, UDR'ye dönebilir." : '') + (enEski ? ' Müşavirdeki talepler ortalama ' + ort + ' gündür cevap bekliyor.' : '') : 'Açık TUR ya da UDR yok.' };
   }
   function tr(s) { return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/[şçğüö]/g, function (c) { return { 'ş': 's', 'ç': 'c', 'ğ': 'g', 'ü': 'u', 'ö': 'o' }[c]; }).normalize('NFC'); }
   return { gunNo: gunNo, bugunNo: bugunNo, acik: acik, firma: firma, alt: alt, binaKod: binaKod, gecikti: gecikti, kalan: kalan, yas: yas, sonTalep: sonTalep, talepGun: talepGun, olcut: olcut, say: say, grupla: grupla, haftalar: haftalar, fark: fark, notOzeti: notOzeti, tr: tr };
@@ -681,24 +672,25 @@ function BASLAT(ILK) {
   // ---- Özetin Özeti (yalnız yönetici) ----
   var NOT = { yazisma: '', kisa: '' }; // elle yazılanlar; saklanmaz ve gönderilmez, sayfa kapanınca silinir
   function satirlar(s) { return s.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function notBolum() { var o = H.notOzeti(V.kayitlar, B), n = satirlar(NOT.yazisma); if (n.length) o.bolumler.push(['Notlar', n]); return o; }
   function notHtml() {
-    var o = H.notOzeti(V.kayitlar, B), k = function (s) { return kacis(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
-    var b = function (t, ic) { return ic ? '<h4>' + kacis(t) + '</h4>' + ic : ''; }, ul = function (l) { return l.length ? '<ul>' + l.map(function (x) { return '<li>' + kacis(x) + '</li>'; }).join('') + '</ul>' : ''; }, p = function (l) { return l.map(function (x) { return '<p>' + kacis(x) + '</p>'; }).join(''); };
-    return '<div class="not"><h3>' + kacis(o.baslik) + '</h3><p class="nt">' + o.tarih + '</p><p>' + k(o.giris) + '</p>' + b('Bekleme süresi', ul(o.sure)) + b('Disiplin', o.disiplin && p([o.disiplin])) +
-      b('Yazışmalar', ul(satirlar(NOT.yazisma))) + b(o.uzunBaslik, p(o.uzun)) + '<div class="kutu">' + b('Kısa özet', p([o.kisa].concat(satirlar(NOT.kisa)))) + '</div></div>';
+    var o = notBolum(), k = function (s) { return kacis(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }, p = function (x) { return '<p>' + kacis(x) + '</p>'; };
+    return '<div class="not"><h3>' + kacis(o.baslik) + '</h3><p class="nt">' + o.tarih + '</p><p>' + k(o.giris) + '</p>' + o.bolumler.map(function (b) {
+      return '<h4>' + kacis(b[0]) + '</h4>' + (b[1].length > 1 ? '<ul>' + b[1].map(function (x) { return '<li>' + kacis(x) + '</li>'; }).join('') + '</ul>' : p(b[1][0])); }).join('') +
+      '<div class="kutu"><h4>Kısa özet</h4>' + [o.kisa].concat(satirlar(NOT.kisa)).map(p).join('') + '</div></div>';
   }
   function notMetin() {
-    var o = H.notOzeti(V.kayitlar, B), b = function (t, l) { return l.length ? '\n\n' + t + '\n' + l.join('\n') : ''; }, m = function (x) { return '- ' + x; };
-    return o.baslik + '\n' + o.tarih + '\n\n' + o.giris.replace(/\*\*/g, '') + b('Bekleme süresi', o.sure.map(m)) + b('Disiplin', o.disiplin ? [o.disiplin] : []) + b('Yazışmalar', satirlar(NOT.yazisma).map(m)) + b(o.uzunBaslik, o.uzun) + b('Kısa özet', [o.kisa].concat(satirlar(NOT.kisa)));
+    var o = notBolum(), b = function (x) { return '\n\n' + x[0] + '\n' + x[1].join('\n'); };
+    return o.baslik + '\n' + o.tarih + '\n\n' + o.giris.replace(/\*\*/g, '') + o.bolumler.map(function (x) { return b([x[0], x[1].length > 1 ? x[1].map(function (y) { return '- ' + y; }) : x[1]]); }).join('') + b(['Kısa özet', [o.kisa].concat(satirlar(NOT.kisa))]);
   }
   function notCiz() { $('notGov').innerHTML = $('notBaski').innerHTML = notHtml(); }
   function notAc() {
     var d = $('notPen'), s = document.createElement('style');
     d.innerHTML = '<div class="dBas"><h2 id="nNo">Özetin Özeti</h2><button data-kapat>Kapat</button></div><div class="dGov"><div class="arac"><button class="btn" id="notKopya" style="flex:1;min-width:0">Metni kopyala</button><button class="btn" id="notYazdir" style="flex:1;min-width:0">Yazdır / PDF</button></div><div id="notGov"></div>' +
-      '<div class="notEk"><b>İsteğe bağlı eklemeler</b><div class="sessiz">Boş bırakılan yer nota girmez. Yazdıklarınız saklanmaz, sayfa kapanınca silinir.</div><label>Yazışmalar (her satır bir madde)<textarea id="notYazisma" rows="3"></textarea></label><label>Kısa özete eklenecek cümle<textarea id="notKisa" rows="2"></textarea></label></div></div>';
+      '<div class="notEk"><b>İsteğe bağlı eklemeler</b><div class="sessiz">Boş bırakılan yer nota girmez. Yazdıklarınız saklanmaz, sayfa kapanınca silinir.</div><label>Notlar (her satır bir madde)<textarea id="notYazisma" rows="3"></textarea></label><label>Kısa özete eklenecek cümle<textarea id="notKisa" rows="2"></textarea></label></div></div>';
     $('notYazisma').value = NOT.yazisma; $('notKisa').value = NOT.kisa;
     // Pencere açıkken yazdırma yalnız notu basar
-    s.id = 'notSayfa'; s.textContent = '@media print { @page { size:A4; margin:20mm; } }'; document.head.appendChild(s); document.body.classList.add('notVar');
+    s.id = 'notSayfa'; s.textContent = '@media print { @page { size:A4; margin:18mm; } }'; document.head.appendChild(s); document.body.classList.add('notVar');
     notCiz(); d.showModal();
   }
   function notKopya() {
